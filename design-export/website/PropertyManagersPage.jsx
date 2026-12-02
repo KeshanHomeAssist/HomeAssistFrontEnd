@@ -95,6 +95,87 @@ function PmExpander({ items, columns }) {
   </div>;
 }
 
+/* Why smart meters — the before/after of a body corporate reading its own
+   meters. Added 2 December 2026 from Keshan's brief. The hand-read version
+   is what most schemes still do: a person paid to walk the block one day a
+   month, usually before the 5th or the 10th so the levy statement can carry
+   the actual reading. The generic version of this section sits on
+   /smart-homes/smart-metering. */
+const PM_BY_HAND = [
+  ['Who reads it', 'A staff member or a labourer, paid for the day, walking unit to unit with a clipboard or a phone.', 'Nobody. Every meter reads itself, daily or hourly, and sends the reading to the Home Assist platform.'],
+  ['Security', 'A person on the block who has often not been vetted or formally employed, with access to every unit.', 'No one on site. The devices were installed once, by a vetted Home Assist technician.'],
+  ['Training', 'The reader has to be shown which meter belongs to which unit, and how to read it. Every time the person changes, so does the training.', 'None. The meter is linked to its unit at installation, and the reading comes from the meter itself.'],
+  ['Accuracy', 'Unclear photographs, the wrong meter, a reading recorded against the wrong unit, fractions written down as whole units.', 'A logged reading with its full history, so a number that is higher or lower than usual stands out before it is billed.'],
+  ['Owner access', 'A booking with the owner or tenant every month, and a stranger inside the unit to find the meter.', 'No booking and no access. The owner is never asked to be home for a reading.'],
+  ['The deadline', 'All readings in by the 5th or the 10th, or the levy statement goes out on an estimate.', 'The reading is always current. The levy statement carries actual consumption every month.'],
+  ['Leaks', 'A leak is found when the owner queries the bill — a month late.', 'Overnight flow on a unit that should be flat shows within days, and the repair happens instead of the claim.'],
+  ['Power', 'The reader needs to be available; battery readers need a battery swap.', 'Newer units charge over USB-C. Sealed battery units run for years and are swapped by a technician.'],
+  ['The statement', 'A consumption line on the levy, worked out from a reading nobody can check.', 'Consumption at the block’s municipal tariff, shared fixed costs and plumbing maintenance shown separately, and a VAT invoice the owner or business can claim against.']
+];
+
+function PmCompareTable() {
+  return <>
+    <div className="ha-cmp-table" style={{ overflowX: 'auto' }}>
+      <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 640 }}>
+        <thead>
+          <tr>
+            {['', 'Read by hand', 'Smart meter'].map(function (h) {
+              return <th key={h || 'blank'} style={{ ...LABEL, textAlign: 'left', padding: '10px 10px', borderBottom: '2px solid var(--web-navy)', verticalAlign: 'bottom', color: h === 'Smart meter' ? 'var(--web-blue)' : 'var(--web-navy)' }}>{h}</th>;
+            })}
+          </tr>
+        </thead>
+        <tbody>
+          {PM_BY_HAND.map(function (row) {
+            return <tr key={row[0]}>
+              <td style={{ font: '600 14px/1.3 var(--font-core)', color: 'var(--web-navy)', padding: '12px 10px', borderBottom: '1px solid var(--web-grey-100)', verticalAlign: 'top', width: '18%' }}>{row[0]}</td>
+              <td style={{ ...BODY, margin: 0, fontSize: 14, color: 'var(--web-grey-500)', padding: '12px 10px', borderBottom: '1px solid var(--web-grey-100)', verticalAlign: 'top' }}>{row[1]}</td>
+              <td style={{ ...BODY, margin: 0, fontSize: 14, padding: '12px 10px', borderBottom: '1px solid var(--web-grey-100)', verticalAlign: 'top' }}>{row[2]}</td>
+            </tr>;
+          })}
+        </tbody>
+      </table>
+    </div>
+    <div className="ha-cmp-stack">
+      {PM_BY_HAND.map(function (row) {
+        return <div key={row[0]} style={{ ...CARD, marginBottom: 12 }}>
+          <div style={{ ...LABEL, marginBottom: 10 }}>{row[0]}</div>
+          <div style={{ ...LABEL, fontSize: 10, color: 'var(--web-grey-500)', marginBottom: 4 }}>Read by hand</div>
+          <p style={{ ...BODY, fontSize: 14, color: 'var(--web-grey-500)', marginBottom: 10 }}>{row[1]}</p>
+          <div style={{ ...LABEL, fontSize: 10, color: 'var(--web-blue)', marginBottom: 4 }}>Smart meter</div>
+          <p style={{ ...BODY, fontSize: 14, margin: 0 }}>{row[2]}</p>
+        </div>;
+      })}
+    </div>
+  </>;
+}
+
+function PmWhySmart() {
+  return <Section tint eyebrow="Why smart meters" title="On the 5th of every month, somebody has to knock on every door."
+    intro="That is how most schemes still read their meters: a person paid for the day, walking the block unit by unit, photographing dials and writing numbers next to unit numbers so the levy statement can go out with an actual reading. A smart meter on every unit removes the walk — and most of what goes wrong on it.">
+    <div style={{ ...CARD, padding: 0, overflow: 'hidden', marginBottom: 24 }}>
+      <img src="/assets/illustrations/metering-before-after-block.jpg" alt="Side by side: a meter reader with a clipboard at a resident's door, and a managing agent at a laptop reading consumption from smart meters on the block. Below, the pain points of reading by hand against the benefits of a smart meter." style={{ width: '100%', height: 'auto', display: 'block' }} />
+    </div>
+    <PmCompareTable />
+    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, marginTop: 24 }}>
+      <div style={{ ...CARD, padding: 0, overflow: 'hidden' }}>
+        <img src="/assets/illustrations/metering-manual-reads.jpg" alt="A meter reader knocking on doors and photographing meters on a block, a managing agent at a laptop with the readings, and a calendar with the 5th and the 10th circled" style={{ width: '100%', height: 'auto', display: 'block', borderBottom: '1px solid var(--web-grey-100)' }} />
+        <div style={{ padding: 18 }}>
+          <div style={{ ...LABEL, color: 'var(--web-grey-500)', marginBottom: 6 }}>Before</div>
+          <p style={{ ...BODY, fontSize: 14, margin: 0 }}>Doors knocked, meters photographed, numbers copied against unit numbers, corrections made, and all of it in by the 10th. The managing agent inherits whatever the clipboard says.</p>
+        </div>
+      </div>
+      <div style={{ ...CARD, padding: 0, overflow: 'hidden' }}>
+        <img src="/assets/illustrations/metering-managed-block.jpg" alt="A managing agent sitting back from a laptop showing a per-unit consumption dashboard, with a smart meter reader on the block behind and an owner checking her bill on her phone" style={{ width: '100%', height: 'auto', display: 'block', borderBottom: '1px solid var(--web-grey-100)' }} />
+        <div style={{ padding: 18 }}>
+          <div style={{ ...LABEL, color: 'var(--web-blue)', marginBottom: 6 }}>After</div>
+          <p style={{ ...BODY, fontSize: 14, margin: 0 }}>Every unit on one screen, read to the cloud. The trustees see consumption, the costs behind it and the invoice; the owner sees the same on her phone.</p>
+        </div>
+      </div>
+    </div>
+    <p style={{ ...SMALL, marginTop: 14, maxWidth: '76ch' }}>Readings, tariffs and invoices are issued from the Home Assist metering platform. How often each meter reads is set at installation.</p>
+  </Section>;
+}
+
 function PmChain() {
   const links = ['Tenant', 'Owner', 'Trustees', 'Managing agent', 'Broker', 'Insurer'];
   return <div style={{ display: 'grid', gridTemplateColumns: `repeat(${links.length},1fr)`, gap: 10, marginTop: 24 }}>
@@ -180,9 +261,12 @@ function PropertyManagersPage() {
       </div>
     </Section>
 
+    {/* Why smart meters — the block reading its own meters, before and after */}
+    <PmWhySmart />
+
     {/* Oversight — now carries the "nobody has to be dishonest" argument as its
         reason for existing, which removes a whole section from the page. */}
-    <Section tint eyebrow="Oversight" title="What the trustees can actually see">
+    <Section eyebrow="Oversight" title="What the trustees can actually see">
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 320px', gap: 28, alignItems: 'start' }}>
         <div>
           <div style={{ ...CARD, borderLeft: '3px solid var(--web-blue)', marginBottom: 20 }}>
@@ -199,7 +283,7 @@ function PropertyManagersPage() {
       </div>
     </Section>
 
-    <Section eyebrow="Commercial model" title="A fixed service fee tailored to a block">
+    <Section tint eyebrow="Commercial model" title="A fixed service fee tailored to a block">
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, maxWidth: 1000 }}>
         <div style={CARD}>
           <div style={{ ...LABEL, marginBottom: 10 }}>The shape</div>

@@ -139,3 +139,12 @@ img {
     align-items: center;
   }
 }
+
+/* Before/after comparison on /smart-homes/smart-metering and /property-managers:
+   a three-column table on desktop, stacked cards on a phone so the "smart
+   meter" column is never hidden behind a sideways scroll. */
+.ha-cmp-stack { display: none; }
+@media (max-width: 720px) {
+  #root .ha-cmp-table { display: none !important; }
+  #root .ha-cmp-stack { display: block; }
+}

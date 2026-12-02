@@ -127,6 +127,86 @@ const SM_FAQ = [
    'Yes — this is where per-home metering earns its keep. We survey the site, fit a device per unit, and run the monthly bill cycle on our platform, so every owner pays for what their meter actually recorded. The same readings catch the overnight flow that means a leak. If you manage the building rather than live in it, the property managers page covers how the commercials work.']
 ];
 
+/* Why smart meters — the before/after of reading meters by hand.
+   Added 2 December 2026 from Keshan's brief: what a manual read actually costs
+   (a paid person on site, often unvetted, trained to read dials and still
+   photographing the wrong meter), against a meter that reads itself to the
+   cloud. Applies to water, gas and electricity. The same section, with a
+   body-corporate framing, sits on /property-managers. */
+const SM_BY_HAND = [
+  ['A person on site', 'Someone is paid to come and read the meter — once a month, for as long as it takes.', 'The meter reads itself, daily or hourly, and sends the reading to the Home Assist platform.'],
+  ['Access', 'A booking every time, and a stranger inside the property to find the meter.', 'No booking, no visit, no one at the door. The reading arrives without anybody being let in.'],
+  ['Vetting and training', 'The reader has to be vetted and trained — and often is neither.', 'No one to vet, no one to train. The device was commissioned once, at installation.'],
+  ['Accuracy', 'Blurry photographs, the wrong meter, fractions read as whole units, a reading next to the wrong address.', 'A logged reading from the meter itself, with its full history, so an unusual number stands out immediately.'],
+  ['Deadlines', 'Readings have to be in by a set date or the bill goes out on an estimate.', 'The reading is always current. The bill cycle runs on actual consumption, every month.'],
+  ['Leaks and waste', 'Invisible until the bill arrives — and by then it is a month of water.', 'Overnight flow or a sudden rise shows in the data within days, before it is damage.'],
+  ['Power', 'Not applicable — but a battery unit still needs its battery replaced.', 'Newer units charge over USB-C. Battery units are sealed for years and swapped by a technician.'],
+  ['The bill', 'A number on a statement, worked out from a reading nobody can check.', 'Consumption at your municipal tariff, shared fixed costs shown separately, and a VAT invoice a business can claim against.']
+];
+
+function SmCompareTable() {
+  return <>
+    <div className="ha-cmp-table" style={{ overflowX: 'auto' }}>
+      <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 640 }}>
+        <thead>
+          <tr>
+            {['', 'Read by hand', 'Smart meter'].map(function (h) {
+              return <th key={h || 'blank'} style={{ ...LABEL, textAlign: 'left', padding: '10px 10px', borderBottom: '2px solid var(--web-navy)', verticalAlign: 'bottom', color: h === 'Smart meter' ? 'var(--web-blue)' : 'var(--web-navy)' }}>{h}</th>;
+            })}
+          </tr>
+        </thead>
+        <tbody>
+          {SM_BY_HAND.map(function (row) {
+            return <tr key={row[0]}>
+              <td style={{ font: '600 14px/1.3 var(--font-core)', color: 'var(--web-navy)', padding: '12px 10px', borderBottom: '1px solid var(--web-grey-100)', verticalAlign: 'top', width: '18%' }}>{row[0]}</td>
+              <td style={{ ...BODY, margin: 0, fontSize: 14, color: 'var(--web-grey-500)', padding: '12px 10px', borderBottom: '1px solid var(--web-grey-100)', verticalAlign: 'top' }}>{row[1]}</td>
+              <td style={{ ...BODY, margin: 0, fontSize: 14, padding: '12px 10px', borderBottom: '1px solid var(--web-grey-100)', verticalAlign: 'top' }}>{row[2]}</td>
+            </tr>;
+          })}
+        </tbody>
+      </table>
+    </div>
+    <div className="ha-cmp-stack">
+      {SM_BY_HAND.map(function (row) {
+        return <div key={row[0]} style={{ ...CARD, marginBottom: 12 }}>
+          <div style={{ ...LABEL, marginBottom: 10 }}>{row[0]}</div>
+          <div style={{ ...LABEL, fontSize: 10, color: 'var(--web-grey-500)', marginBottom: 4 }}>Read by hand</div>
+          <p style={{ ...BODY, fontSize: 14, color: 'var(--web-grey-500)', marginBottom: 10 }}>{row[1]}</p>
+          <div style={{ ...LABEL, fontSize: 10, color: 'var(--web-blue)', marginBottom: 4 }}>Smart meter</div>
+          <p style={{ ...BODY, fontSize: 14, margin: 0 }}>{row[2]}</p>
+        </div>;
+      })}
+    </div>
+  </>;
+}
+
+function SmWhySmart() {
+  return <Section tint eyebrow="Why smart meters" title="Every month, somebody has to go and look at the meter."
+    intro="For a water, gas or electricity meter that is read by hand, that somebody is booked, let in, paid for the day, and trusted to photograph the right dial and write the number next to the right address. A smart meter removes the visit — the meter reads itself, as often as every hour, and the reading lands on our platform with its history behind it.">
+    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20, marginBottom: 24 }}>
+      <div style={{ ...CARD, padding: 0, overflow: 'hidden' }}>
+        <img src="/assets/illustrations/metering-reading-errors.jpg" alt="Five scenes of a manual meter read going wrong: a reader at the wrong meter, a blurry photograph on a phone, two similar meters side by side and a misread digit" style={{ width: '100%', height: 'auto', display: 'block', borderBottom: '1px solid var(--web-grey-100)' }} />
+        <div style={{ padding: 18 }}>
+          <div style={{ ...LABEL, color: 'var(--web-grey-500)', marginBottom: 6 }}>Before</div>
+          <p style={{ ...BODY, fontSize: 14, margin: 0 }}>A reader on site, a phone camera, two meters that look the same and a six-digit number copied by hand. Each step is a place for the bill to go wrong.</p>
+        </div>
+      </div>
+      <div style={{ ...CARD, padding: 0, overflow: 'hidden' }}>
+        <img src="/assets/illustrations/metering-meters-to-cloud.jpg" alt="Smart meters on an apartment block sending readings to the cloud, with a USB-C powered reader and a laptop dashboard showing consumption, an alert and a bill" style={{ width: '100%', height: 'auto', display: 'block', borderBottom: '1px solid var(--web-grey-100)' }} />
+        <div style={{ padding: 18 }}>
+          <div style={{ ...LABEL, color: 'var(--web-blue)', marginBottom: 6 }}>After</div>
+          <p style={{ ...BODY, fontSize: 14, margin: 0 }}>The meter reads itself to the cloud. You see consumption by the day, a flag when it is unusual, the costs behind the bill, and a VAT invoice at the end of the month.</p>
+        </div>
+      </div>
+    </div>
+    <SmCompareTable />
+    <div style={{ ...CARD, marginTop: 20, padding: 0, overflow: 'hidden' }}>
+      <img src="/assets/illustrations/metering-before-after-home.jpg" alt="Side by side: a meter reader with a clipboard at a resident's door, and a homeowner at a laptop reading consumption from smart meters. Below, the pain points of reading by hand against the benefits of a smart meter." style={{ width: '100%', height: 'auto', display: 'block' }} />
+    </div>
+    <p style={{ ...SMALL, marginTop: 14, maxWidth: '76ch' }}>How often the meter reads is set at installation — hourly gives more detail, daily gives a battery unit a longer life. Readings, tariffs and invoices are issued from the Home Assist metering platform.</p>
+  </Section>;
+}
+
 function SmDeviceCard({ d, go }) {
   return <div style={{ ...CARD, display: 'flex', flexDirection: 'column' }}>
     <div style={{ ...LABEL, color: 'var(--web-blue)', marginBottom: 10 }}>{d.kind}</div>
@@ -190,6 +270,9 @@ function SmartMeteringPage({ go }) {
         </div>
       </div>
     </section>
+
+    {/* Why smart meters — before and after reading by hand */}
+    <SmWhySmart />
 
     {/* The problem */}
     <Section eyebrow="Why it is worth doing" title="The bulk meter problem"
