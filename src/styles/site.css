@@ -484,3 +484,7 @@ button.ha-bubble-option { width: 100%; text-align: left; font: inherit; font-wei
 /* Service request flow choices (7 Dec 2026): the tap-to-answer options in
    the pop-up. */
 .ha-sr-choice:hover, .ha-sr-choice:focus-visible { border-color: var(--web-blue) !important; background: var(--web-blue-050) !important; }
+
+/* Links styled as buttons (as="a") are content-box by default, so a
+   fullWidth one grew past its card by its own padding (7 Dec 2026). */
+a.ha-wa, a.ha-sr { box-sizing: border-box; }
