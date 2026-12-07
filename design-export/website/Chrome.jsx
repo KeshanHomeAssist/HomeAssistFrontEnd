@@ -51,6 +51,8 @@ const PAGE_REF = {
   portal: 'PORTAL', about: 'ABOUT', blog: 'BLOG', terms: 'TERMS', privacy: 'PRIVACY',
   complaints: 'COMPLAINTS', dataRequest: 'DATA'
 };
+/* Page id → service request flow (SR_FLOWS below). */
+const SR_FLOW_FOR_PAGE = { geyserReplacements: 'geyser', leakDetection: 'leak', smartHomes: 'smart', smartMetering: 'smart', propertyManagers: 'pm', managingAgents: 'pm', insurers: 'insurers' };
 const pageRef = (page, slot) => (PAGE_REF[page] || 'SITE') + '-' + slot;
 
 const mailtoLink = (to, subject) => 'mailto:' + to + '?subject=' + encodeURIComponent(subject);
@@ -286,7 +288,7 @@ function Header({ page, go }) {
       {/* 20 Nov 2026: Service Request first (glowing, opens the pop-up that
           logs to the sheet), then WhatsApp in WhatsApp green, then the hotline. */}
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-        <ServiceRequestButton size="sm" source={(page || 'site') + '-top-popup'} code={pageRef(page, 'SR-TOP')} />
+        <ServiceRequestButton size="sm" source={(page || 'site') + '-top-popup'} code={pageRef(page, 'SR-TOP')} flow={SR_FLOW_FOR_PAGE[page] || 'home'} />
         <Button as="a" size="sm" variant="navy" className="ha-wa" href={wa('Hi Home Assist, I need help with: ', pageRef(page, 'TOP'), waDigitsFor(page))} target="_blank" rel="noopener"
           iconLeft={<Icon name="message-circle" size={15} color="#fff" />}>WhatsApp</Button>
         <Button as="a" size="sm" variant="secondary" href={'tel:' + CH.phoneTel}
@@ -521,53 +523,142 @@ function SpinWinSign({ onClick, href }) {
   </a>;
 }
 
-/* Shared quick request popup (20 Nov 2026). First built on the home page
-   hero (19 Nov); now lives here so any page can open it with its own sheet
-   source and CTA code. A small centred box asking only for a name and
-   mobile number. It logs to the Google Sheet through logRequest and then
-   offers WhatsApp as a second step. Closes on the X, the backdrop, or
-   Escape. `code` is the cta_id (e.g. HOME-7, BLOG-WATER-1). */
-function QuickRequest({ open, onClose, source, code, intro, heading }) {
+/* Service request flows (7 Dec 2026). The pop-up used to be a classic
+   contact form (name, mobile, consent, send). It is now one question at a
+   time, the way a good intake works: first what THEY need (a tap, not a
+   field), then where to reach them. Every answer is saved to the sheet the
+   moment it is given, under one request id, so a visitor who leaves halfway
+   has still told us what they need and which page they were on.
+
+   Each page names a flow. The home, geyser and leak flows (the three busiest
+   customer pages) carry one extra question; the rest go need → mobile.
+   `options` are what the visitor taps; the `q` is the question shown. */
+const SR_FLOWS = {
+  home: [
+    { id: 'need', label: 'Your need', q: 'What do you need help with?', options: ['Burst or leaking geyser', 'Leak or burst pipe', 'Electrical fault', 'Building repair', 'Something else'] },
+    { id: 'claim', label: 'Your cover', q: 'Is this an insurance claim?', options: ['Yes, I have cover', 'No, I am paying myself', 'Not sure'] },
+  ],
+  geyser: [
+    { id: 'need', label: 'Your need', q: 'What is happening with the geyser?', options: ['It has burst or is leaking', 'No hot water', 'I want a warranty check', 'I want a price for a new one'] },
+    { id: 'when', label: 'Timing', q: 'When do you need it done?', options: ['Today', 'This week', 'Just planning'] },
+  ],
+  leak: [
+    { id: 'need', label: 'Your need', q: 'What makes you think there is a leak?', options: ['My water bill jumped', 'A damp wall, floor or ceiling', 'The meter turns with everything off', 'Not sure, I want it checked'] },
+    { id: 'claim', label: 'Your cover', q: 'Is this an insurance claim?', options: ['Yes, I have cover', 'No, I am paying myself', 'Not sure'] },
+  ],
+  smart: [
+    { id: 'need', label: 'Your need', q: 'What are you looking at?', options: ['A smart geyser controller', 'A geyser timer', 'A solar geyser', 'Not sure which fits'] },
+  ],
+  pm: [
+    { id: 'need', label: 'Your need', q: 'What can we help with?', options: ['A free pilot on one block', 'Verify a quote or invoice', 'An incident on a scheme now', 'A general question'] },
+  ],
+  insurers: [
+    { id: 'need', label: 'Your need', q: 'What are you looking at?', options: ['Hand over the whole book', 'Specific modules', 'A sample claim review', 'A general question'] },
+  ],
+};
+/* The last step of every flow. A mobile number is all we ask for — the
+   name comes on WhatsApp or on the call. */
+const SR_CONTACT_STEP = { id: 'mobile', label: 'Your number', q: 'Where should we WhatsApp or call you?' };
+
+const srId = () => 'sr-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+
+/* Saves one step of a flow to the sheet. Same web app as logRequest; the
+   `request_id` lets the Apps Script update the visitor's row instead of
+   adding a new one (script in project doc 55). */
+function logRequestStep(payload) {
+  if (!REQUEST_LOG_URL) return;
+  try {
+    fetch(REQUEST_LOG_URL, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(payload) });
+  } catch (e) { /* logging must never block the enquiry */ }
+}
+
+/* Shared quick request popup (20 Nov 2026; one-question-at-a-time rewrite
+   7 Dec 2026). Any page opens it with its sheet `source`, CTA `code` and a
+   `flow` name from SR_FLOWS (default home). Closes on the X, the backdrop,
+   or Escape. */
+function QuickRequest({ open, onClose, source, code, intro, heading, flow }) {
+  const steps = React.useMemo(() => (SR_FLOWS[flow] || SR_FLOWS.home).concat([SR_CONTACT_STEP]), [flow]);
+  const [i, setI] = React.useState(0);
+  const [answers, setAnswers] = React.useState({});
   const [sent, setSent] = React.useState(false);
   const [waLink, setWaLink] = React.useState('');
+  const [mobile, setMobile] = React.useState('');
+  const [consent, setConsent] = React.useState(false);
+  const idRef = React.useRef('');
   React.useEffect(() => {
     if (!open) return;
+    idRef.current = srId();
+    setI(0); setAnswers({}); setSent(false); setMobile(''); setConsent(false);
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [open, onClose]);
   if (!open) return null;
   const pagePath = (typeof window !== 'undefined' && window.location) ? (window.location.pathname.replace(/[/]+$/, '') || '/') : '/';
+  const base = () => ({
+    request_id: idRef.current, source: source || 'quick-popup', ref: code || '', page: pagePath,
+    ab_variant: typeof window.HA_AB === 'string' ? window.HA_AB : 'off', flow: flow || 'home',
+  });
+  const track = (name, params) => { try { if (typeof window.gtag === 'function') window.gtag('event', name, Object.assign({ cta_id: code || '', page_path: pagePath }, params || {})); } catch (err) { /* never block */ } };
+
+  function choose(step, value) {
+    const next = Object.assign({}, answers, { [step.q]: value });
+    setAnswers(next);
+    logRequestStep(Object.assign(base(), { status: 'in progress', step: step.id, step_no: i + 1, of: steps.length, submitted_at: new Date().toISOString() }, next));
+    track('service_request_step', { step: step.id, step_no: i + 1, answer: value });
+    setI(i + 1);
+  }
+  function finish(e) {
+    e.preventDefault();
+    const m = mobile.trim();
+    if (!m || !consent) return;
+    const full = Object.assign({}, answers, { 'Mobile number': m });
+    logRequestStep(Object.assign(base(), { status: 'complete', step: 'mobile', step_no: steps.length, of: steps.length, submitted_at: new Date().toISOString(), 'Consent': 'Yes' }, full));
+    track('request_submit', {});
+    const lines = Object.keys(full).map(k => k + ': ' + full[k]).join('\n');
+    setWaLink(wa((intro || 'Service request from the Home Assist website. Please call me back.') + '\n\n' + lines, code || ''));
+    setSent(true);
+  }
+
+  const step = steps[Math.min(i, steps.length - 1)];
+  const dots = <div aria-hidden="true" style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
+    {steps.map((s, k) => <span key={s.id} style={{ width: k === i ? 22 : 8, height: 8, borderRadius: 4, background: k <= i ? 'var(--web-blue)' : 'var(--web-grey-100)', transition: 'width .2s' }} />)}
+  </div>;
+  const choiceBtn = { display: 'block', width: '100%', textAlign: 'left', padding: '13px 14px', marginBottom: 8, border: '1px solid var(--web-grey-300, #c3cad4)', borderRadius: 4, background: '#fff', color: 'var(--web-navy)', font: '600 16px/1.3 var(--font-core)', cursor: 'pointer' };
+
   return <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(24,45,85,.6)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}>
     <div role="dialog" aria-modal="true" aria-labelledby="qr-title" onClick={e => e.stopPropagation()} style={{ ...CARD, width: '100%', maxWidth: 440, padding: 28, position: 'relative', borderTop: '4px solid var(--web-blue)' }}>
       <button type="button" onClick={onClose} aria-label="Close" style={{ position: 'absolute', top: 10, right: 10, border: 0, background: 'transparent', cursor: 'pointer', padding: 6 }}><Icon name="x" size={20} color="var(--web-grey-500)" /></button>
       {sent
         ? <div>
             <div style={{ ...LABEL, color: 'var(--web-blue)', marginBottom: 8 }}>Request received</div>
-            <h3 id="qr-title" style={{ ...H3, marginBottom: 8 }}>Thank you. We will call you back.</h3>
+            <h3 id="qr-title" style={{ ...H3, marginBottom: 8 }}>Thank you. We will be in touch shortly.</h3>
             <p style={{ ...BODY, marginBottom: 16 }}>We answer 24 hours a day. For the fastest reply, send it to us on WhatsApp as well.</p>
-            <Button as="a" variant="navy" fullWidth href={waLink} target="_blank" rel="noopener" iconLeft={<Icon name="message-circle" size={17} color="#fff" />}>Send it on WhatsApp as well</Button>
+            <Button as="a" variant="navy" className="ha-wa" fullWidth href={waLink} target="_blank" rel="noopener" iconLeft={<Icon name="message-circle" size={17} color="#fff" />}>Send it on WhatsApp as well</Button>
             <Button variant="secondary" fullWidth onClick={onClose} style={{ marginTop: 10 }}>Close</Button>
           </div>
-        : <form onSubmit={e => {
-            e.preventDefault();
-            const f = e.currentTarget;
-            logRequest(f, { source: source || 'quick-popup', ref: code || '' });
-            try { if (typeof window.gtag === 'function') window.gtag('event', 'request_submit', { cta_id: code || '', page_path: pagePath }); } catch (err) { /* never block */ }
-            setWaLink(whatsappLinkFor(f, { intro: intro || 'Quick request from the Home Assist website. Please call me back.', ref: code || '' }));
-            setSent(true);
-          }}>
-            <div style={{ ...LABEL, color: 'var(--web-blue)', marginBottom: 8 }}>Service request</div>
-            <h3 id="qr-title" style={{ ...H3, marginBottom: 6 }}>{heading || 'Leave your number and we call you back.'}</h3>
-            <p style={{ ...SMALL, marginBottom: 16 }}>Answered 24 hours a day.</p>
-            <div style={{ marginBottom: 14 }}><FieldRow label="Full name"><input style={INPUT} required autoFocus /></FieldRow></div>
-            <div style={{ marginBottom: 14 }}><FieldRow label="Mobile number"><input style={INPUT} type="tel" required /></FieldRow></div>
-            <label style={{ ...BODY, display: 'flex', gap: 10, alignItems: 'flex-start', marginBottom: 18, fontSize: 14 }}>
-              <input type="checkbox" required style={{ marginTop: 3 }} />
-              <span>I agree that Home Assist may contact me about this request.</span>
-            </label>
-            <Button size="lg" variant="navy" fullWidth iconLeft={<Icon name="send" size={17} color="#fff" />}>Request a call back</Button>
-          </form>}
+        : <div>
+            <div style={{ ...LABEL, color: 'var(--web-blue)', marginBottom: 8 }}>Step {i + 1} of {steps.length} · {step.label}</div>
+            {dots}
+            {heading && i === 0 ? <p style={{ ...SMALL, marginBottom: 10 }}>{heading}</p> : null}
+            <h3 id="qr-title" style={{ ...H3, marginBottom: 16 }}>{step.q}</h3>
+            {step.options
+              ? <div>
+                  {step.options.map(o => <button key={o} type="button" className="ha-sr-choice" style={choiceBtn} onClick={() => choose(step, o)}>{o}</button>)}
+                </div>
+              : <form onSubmit={finish}>
+                  <div style={{ marginBottom: 14 }}><FieldRow label="Mobile number"><input style={INPUT} type="tel" inputMode="tel" autoComplete="tel" required autoFocus value={mobile} onChange={e => setMobile(e.target.value)} placeholder="082 000 0000" /></FieldRow></div>
+                  <label style={{ ...BODY, display: 'flex', gap: 10, alignItems: 'flex-start', marginBottom: 18, fontSize: 14 }}>
+                    <input type="checkbox" required checked={consent} onChange={e => setConsent(e.target.checked)} style={{ marginTop: 3 }} />
+                    <span>Home Assist may contact me about this request.</span>
+                  </label>
+                  <Button size="lg" variant="navy" fullWidth iconLeft={<Icon name="send" size={17} color="#fff" />}>Send my request</Button>
+                </form>}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 14 }}>
+              {i > 0 ? <button type="button" onClick={() => setI(i - 1)} style={{ border: 0, background: 'transparent', cursor: 'pointer', padding: 0, font: '600 14px/1 var(--font-core)', color: 'var(--web-blue)' }}>‹ Back</button> : <span />}
+              <span style={{ ...SMALL, fontSize: 12 }}>Answered 24 hours a day</span>
+            </div>
+          </div>}
     </div>
   </div>;
 }
@@ -582,7 +673,7 @@ function QuickRequest({ open, onClose, source, code, intro, heading }) {
    for the navy heroes; the header and white heroes use the secondary one.
    The href still points at the home page form, so with JavaScript off the
    button still goes somewhere useful. */
-function ServiceRequestButton({ source, code, size, label, intro, heading, onDark, style, iconSize }) {
+function ServiceRequestButton({ source, code, size, label, intro, heading, onDark, style, iconSize, flow }) {
   const [open, setOpen] = React.useState(false);
   const px = iconSize || (size === 'sm' ? 15 : 18);
   return <React.Fragment>
@@ -593,8 +684,8 @@ function ServiceRequestButton({ source, code, size, label, intro, heading, onDar
         setOpen(true);
       }}
       iconLeft={<Icon name="clipboard-check" size={px} color="var(--web-navy)" />}>{label || 'Service Request'}</Button>
-    <QuickRequest open={open} onClose={() => setOpen(false)} source={source} code={code} intro={intro} heading={heading} />
+    <QuickRequest open={open} onClose={() => setOpen(false)} source={source} code={code} intro={intro} heading={heading} flow={flow} />
   </React.Fragment>;
 }
 
-Object.assign(window, { CH, wa, mailtoLink, whatsappHandoff, NAV, WRAP, LABEL, H1, H2, H3, DISPLAY, BODY, SMALL, CARD, INPUT, Eyebrow, Section, Header, Footer, NavyBand, LabelCard, Stat, Steps, Accordion, FieldRow, ChannelCard, Confirm, RewardsWheel, SpinWinSign, logRequest, whatsappLinkFor, QuickRequest, ServiceRequestButton });
+Object.assign(window, { CH, wa, mailtoLink, whatsappHandoff, NAV, WRAP, LABEL, H1, H2, H3, DISPLAY, BODY, SMALL, CARD, INPUT, Eyebrow, Section, Header, Footer, NavyBand, LabelCard, Stat, Steps, Accordion, FieldRow, ChannelCard, Confirm, RewardsWheel, SpinWinSign, logRequest, logRequestStep, whatsappLinkFor, QuickRequest, ServiceRequestButton, SR_FLOWS });
